@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>녹취록 축약 프롬프트 생성기</title>
+    <title>녹취록 RAG 시스템</title>
     <style>
         * {
             margin: 0;
@@ -19,14 +19,14 @@
         }
 
         .container {
-            max-width: 1200px;
+            max-width: 1400px;
             margin: 0 auto;
         }
 
         .header {
             text-align: center;
             color: white;
-            margin-bottom: 40px;
+            margin-bottom: 30px;
         }
 
         .header h1 {
@@ -40,24 +40,59 @@
             opacity: 0.9;
         }
 
+        /* Tab Navigation */
+        .tab-navigation {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .tab-btn {
+            padding: 12px 30px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .tab-btn.active {
+            background: white;
+            color: #667eea;
+            border-color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
         .main-content {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 30px;
         }
 
-        .input-section {
+        .input-section, .output-section {
             background: white;
             padding: 30px;
             border-radius: 20px;
             box-shadow: 0 20px 40px rgba(0,0,0,0.1);
         }
 
-        .output-section {
-            background: white;
-            padding: 30px;
-            border-radius: 20px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        .full-width {
+            grid-column: 1 / -1;
         }
 
         .form-group {
@@ -96,27 +131,58 @@
             min-height: 80px;
         }
 
-        .generate-btn {
-            width: 100%;
-            padding: 16px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+        .form-group textarea.large {
+            min-height: 200px;
+        }
+
+        .btn {
+            padding: 14px 28px;
             border: none;
             border-radius: 12px;
-            font-size: 1.1rem;
+            font-size: 1rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
             box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
         }
 
-        .generate-btn:hover {
+        .btn-primary:hover {
             transform: translateY(-2px);
             box-shadow: 0 12px 25px rgba(102, 126, 234, 0.4);
         }
 
-        .generate-btn:active {
-            transform: translateY(0);
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
         }
 
         .output-container {
@@ -130,27 +196,6 @@
             max-height: 600px;
             overflow-y: auto;
             font-size: 0.95rem;
-        }
-
-        .copy-btn {
-            margin-top: 15px;
-            padding: 10px 20px;
-            background: #28a745;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 600;
-            transition: all 0.3s ease;
-        }
-
-        .copy-btn:hover {
-            background: #218838;
-            transform: translateY(-1px);
-        }
-
-        .copy-btn.copied {
-            background: #6c757d;
         }
 
         .section-title {
@@ -180,20 +225,168 @@
             margin: 0;
         }
 
-        @media (max-width: 768px) {
-            .main-content {
-                grid-template-columns: 1fr;
-                gap: 20px;
-            }
-            
-            .header h1 {
-                font-size: 2rem;
-            }
-            
-            .input-section,
-            .output-section {
-                padding: 20px;
-            }
+        /* RAG Chat Section */
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            height: 600px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            margin-bottom: 15px;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 12px;
+            max-width: 85%;
+        }
+
+        .message.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.assistant {
+            background: white;
+            border: 1px solid #e1e5e9;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .message-content {
+            line-height: 1.6;
+        }
+
+        .sources {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e1e5e9;
+            font-size: 0.9rem;
+        }
+
+        .sources-title {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .source-item {
+            background: #f0f2f5;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .source-item .relevance {
+            color: #28a745;
+            font-weight: 600;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 1rem;
+        }
+
+        .chat-input input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        /* Stats Card */
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        /* Transcript List */
+        .transcript-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .transcript-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .transcript-item:hover {
+            background: #f8f9fa;
+        }
+
+        .transcript-info h4 {
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+
+        .transcript-info span {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        /* Loading & Empty States */
+        .loading {
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+            padding: 40px;
+        }
+
+        .loading::after {
+            content: '';
+            animation: dots 1.5s infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
         }
 
         .empty-state {
@@ -203,128 +396,331 @@
             padding: 40px 20px;
         }
 
-        .loading {
+        /* Alert Messages */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        /* File Upload */
+        .file-upload {
+            border: 2px dashed #e1e5e9;
+            border-radius: 12px;
+            padding: 40px;
             text-align: center;
-            color: #667eea;
-            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-upload:hover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .file-upload.dragover {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .file-upload input {
+            display: none;
+        }
+
+        .file-upload-icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .input-section,
+            .output-section {
+                padding: 20px;
+            }
+
+            .tab-navigation {
+                flex-wrap: wrap;
+            }
+
+            .tab-btn {
+                padding: 10px 20px;
+                font-size: 0.9rem;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>🎙️ 녹취록 축약 프롬프트 생성기</h1>
-            <p>회의 주제와 유형을 입력하면 맞춤형 프롬프트를 자동 생성합니다</p>
+            <h1>녹취록 RAG 시스템</h1>
+            <p>AI 기반 회의 녹취록 분석 및 질의응답 시스템</p>
         </div>
 
-        <div class="main-content">
-            <div class="input-section">
-                <h2 class="section-title">회의 정보 입력</h2>
-                
-                <div class="form-group">
-                    <label for="meetingTopic">회의 주제 *</label>
-                    <input type="text" id="meetingTopic" placeholder="예: AI 기반 정책연구 방법론 개발">
-                </div>
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+            <button class="tab-btn active" onclick="showTab('upload')">녹취록 업로드</button>
+            <button class="tab-btn" onclick="showTab('chat')">질의응답</button>
+            <button class="tab-btn" onclick="showTab('prompt')">프롬프트 생성</button>
+            <button class="tab-btn" onclick="showTab('manage')">관리</button>
+        </div>
 
-                <div class="form-group">
-                    <label for="meetingType">회의 유형 *</label>
-                    <select id="meetingType">
-                        <option value="">회의 유형을 선택하세요</option>
-                        <option value="research">연구 프로젝트 회의</option>
-                        <option value="fgi">FGI (포커스 그룹 인터뷰)</option>
-                        <option value="forum">정책포럼/학술포럼</option>
-                        <option value="kickoff">킥오프 미팅</option>
-                        <option value="troubleshooting">문제해결/이슈 대응</option>
-                        <option value="regular">정기 업무회의</option>
-                        <option value="strategy">전략/기획 회의</option>
-                        <option value="international">국제협력 회의</option>
-                    </select>
-                </div>
+        <!-- Upload Tab -->
+        <div id="upload-tab" class="tab-content active">
+            <div class="main-content">
+                <div class="input-section">
+                    <h2 class="section-title">녹취록 업로드</h2>
 
-                <div class="form-group">
-                    <label for="participants">참석자 정보</label>
-                    <textarea id="participants" placeholder="예: 연구책임자, 세부과제 책임자, 참여연구원, 외부 전문가"></textarea>
-                </div>
+                    <div id="uploadAlert"></div>
 
-                <div class="form-group">
-                    <label for="duration">회의 시간</label>
-                    <select id="duration">
-                        <option value="30min">30분 이내</option>
-                        <option value="1hour">1시간</option>
-                        <option value="2hours" selected>1-2시간</option>
-                        <option value="halfday">반나절</option>
-                        <option value="fullday">하루 종일</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="purpose">회의 목적</label>
-                    <select id="purpose">
-                        <option value="decision">의사결정</option>
-                        <option value="sharing">정보공유</option>
-                        <option value="brainstorming">브레인스토밍</option>
-                        <option value="problem-solving">문제해결</option>
-                        <option value="planning">계획수립</option>
-                        <option value="review">검토/평가</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label>추출하고 싶은 정보 (복수 선택 가능)</label>
-                    <div class="checkbox-group">
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="decisions" checked>
-                            <label for="decisions">의사결정 사항</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="actions" checked>
-                            <label for="actions">액션 아이템</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="issues">
-                            <label for="issues">주요 이슈</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="opinions">
-                            <label for="opinions">의견 분포</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="data">
-                            <label for="data">수치/데이터</label>
-                        </div>
-                        <div class="checkbox-item">
-                            <input type="checkbox" id="schedule">
-                            <label for="schedule">일정 계획</label>
+                    <!-- File Upload -->
+                    <div class="form-group">
+                        <label>파일 업로드</label>
+                        <div class="file-upload" id="fileDropZone">
+                            <div class="file-upload-icon">📄</div>
+                            <p>클릭하거나 파일을 드래그하세요</p>
+                            <p style="font-size: 0.85rem; color: #666;">.txt, .md 파일 지원</p>
+                            <input type="file" id="fileInput" accept=".txt,.md">
                         </div>
                     </div>
+
+                    <div style="text-align: center; margin: 20px 0; color: #666;">또는</div>
+
+                    <!-- Text Input -->
+                    <div class="form-group">
+                        <label for="transcriptText">녹취록 직접 입력</label>
+                        <textarea id="transcriptText" class="large" placeholder="녹취록 텍스트를 여기에 붙여넣으세요..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="transcriptTitle">제목</label>
+                        <input type="text" id="transcriptTitle" placeholder="예: 2024년 1분기 연구 회의">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="uploadMeetingType">회의 유형</label>
+                        <select id="uploadMeetingType">
+                            <option value="">선택 안함</option>
+                            <option value="연구 프로젝트 회의">연구 프로젝트 회의</option>
+                            <option value="FGI">FGI (포커스 그룹 인터뷰)</option>
+                            <option value="정책포럼/학술포럼">정책포럼/학술포럼</option>
+                            <option value="킥오프 미팅">킥오프 미팅</option>
+                            <option value="정기 업무회의">정기 업무회의</option>
+                        </select>
+                    </div>
+
+                    <button class="btn btn-primary btn-block" onclick="uploadTranscript()">
+                        업로드
+                    </button>
                 </div>
 
-                <div class="form-group">
-                    <label for="background">추가 배경정보</label>
-                    <textarea id="background" placeholder="프로젝트 단계, 관련 정책, 이전 회의 내용 등"></textarea>
-                </div>
+                <div class="output-section">
+                    <h2 class="section-title">시스템 상태</h2>
 
-                <button class="generate-btn" onclick="generatePrompt()">
-                    🚀 프롬프트 생성하기
-                </button>
+                    <div class="stats-card">
+                        <h3>현재 저장된 데이터</h3>
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-value" id="totalChunks">-</div>
+                                <div class="stat-label">총 청크 수</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-value" id="totalDocs">-</div>
+                                <div class="stat-label">문서 수</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3 style="margin-bottom: 15px;">최근 업로드된 문서</h3>
+                    <div id="recentTranscripts" class="transcript-list">
+                        <div class="empty-state">업로드된 녹취록이 없습니다.</div>
+                    </div>
+                </div>
             </div>
+        </div>
 
-            <div class="output-section">
-                <h2 class="section-title">생성된 프롬프트</h2>
-                <div id="promptOutput" class="output-container">
-                    <div class="empty-state">
-                        좌측에서 회의 정보를 입력하고 '프롬프트 생성하기' 버튼을 클릭하세요.<br>
-                        맞춤형 녹취록 축약 프롬프트가 생성됩니다.
+        <!-- Chat Tab -->
+        <div id="chat-tab" class="tab-content">
+            <div class="main-content">
+                <div class="output-section full-width">
+                    <h2 class="section-title">녹취록 질의응답</h2>
+
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chatMessages">
+                            <div class="empty-state">
+                                녹취록에 대해 질문해보세요.<br>
+                                예: "회의에서 결정된 주요 사항은 무엇인가요?"
+                            </div>
+                        </div>
+
+                        <div class="chat-input">
+                            <input type="text" id="queryInput" placeholder="질문을 입력하세요..." onkeypress="handleQueryKeypress(event)">
+                            <button class="btn btn-primary" onclick="sendQuery()">전송</button>
+                        </div>
                     </div>
                 </div>
-                <button class="copy-btn" id="copyBtn" onclick="copyPrompt()" style="display: none;">
-                    📋 프롬프트 복사
-                </button>
+            </div>
+        </div>
+
+        <!-- Prompt Generator Tab -->
+        <div id="prompt-tab" class="tab-content">
+            <div class="main-content">
+                <div class="input-section">
+                    <h2 class="section-title">회의 정보 입력</h2>
+
+                    <div class="form-group">
+                        <label for="meetingTopic">회의 주제 *</label>
+                        <input type="text" id="meetingTopic" placeholder="예: AI 기반 정책연구 방법론 개발">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="meetingType">회의 유형 *</label>
+                        <select id="meetingType">
+                            <option value="">회의 유형을 선택하세요</option>
+                            <option value="research">연구 프로젝트 회의</option>
+                            <option value="fgi">FGI (포커스 그룹 인터뷰)</option>
+                            <option value="forum">정책포럼/학술포럼</option>
+                            <option value="kickoff">킥오프 미팅</option>
+                            <option value="troubleshooting">문제해결/이슈 대응</option>
+                            <option value="regular">정기 업무회의</option>
+                            <option value="strategy">전략/기획 회의</option>
+                            <option value="international">국제협력 회의</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="participants">참석자 정보</label>
+                        <textarea id="participants" placeholder="예: 연구책임자, 세부과제 책임자, 참여연구원, 외부 전문가"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="duration">회의 시간</label>
+                        <select id="duration">
+                            <option value="30min">30분 이내</option>
+                            <option value="1hour">1시간</option>
+                            <option value="2hours" selected>1-2시간</option>
+                            <option value="halfday">반나절</option>
+                            <option value="fullday">하루 종일</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="purpose">회의 목적</label>
+                        <select id="purpose">
+                            <option value="decision">의사결정</option>
+                            <option value="sharing">정보공유</option>
+                            <option value="brainstorming">브레인스토밍</option>
+                            <option value="problem-solving">문제해결</option>
+                            <option value="planning">계획수립</option>
+                            <option value="review">검토/평가</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>추출하고 싶은 정보 (복수 선택 가능)</label>
+                        <div class="checkbox-group">
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="decisions" checked>
+                                <label for="decisions">의사결정 사항</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="actions" checked>
+                                <label for="actions">액션 아이템</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="issues">
+                                <label for="issues">주요 이슈</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="opinions">
+                                <label for="opinions">의견 분포</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="data">
+                                <label for="data">수치/데이터</label>
+                            </div>
+                            <div class="checkbox-item">
+                                <input type="checkbox" id="schedule">
+                                <label for="schedule">일정 계획</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="background">추가 배경정보</label>
+                        <textarea id="background" placeholder="프로젝트 단계, 관련 정책, 이전 회의 내용 등"></textarea>
+                    </div>
+
+                    <button class="btn btn-primary btn-block" onclick="generatePrompt()">
+                        프롬프트 생성하기
+                    </button>
+                </div>
+
+                <div class="output-section">
+                    <h2 class="section-title">생성된 프롬프트</h2>
+                    <div id="promptOutput" class="output-container">
+                        <div class="empty-state">
+                            좌측에서 회의 정보를 입력하고 '프롬프트 생성하기' 버튼을 클릭하세요.<br>
+                            맞춤형 녹취록 축약 프롬프트가 생성됩니다.
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-success" id="copyBtn" onclick="copyPrompt()" style="display: none;">
+                            프롬프트 복사
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Management Tab -->
+        <div id="manage-tab" class="tab-content">
+            <div class="main-content">
+                <div class="output-section full-width">
+                    <h2 class="section-title">저장된 녹취록 관리</h2>
+
+                    <div id="manageAlert"></div>
+
+                    <div id="transcriptsList">
+                        <div class="loading">녹취록 목록을 불러오는 중</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
+        // API Base URL
+        const API_BASE = '';  // Same origin
+
+        // Prompt Templates (kept from original)
         const promptTemplates = {
             research: {
                 title: "연구 프로젝트 회의",
@@ -409,6 +805,229 @@
             }
         };
 
+        // Tab Management
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName + '-tab').classList.add('active');
+            event.target.classList.add('active');
+
+            // Load data for specific tabs
+            if (tabName === 'upload' || tabName === 'manage') {
+                loadStats();
+                loadTranscripts();
+            }
+        }
+
+        // API Functions
+        async function loadStats() {
+            try {
+                const response = await fetch(API_BASE + '/api/stats');
+                const data = await response.json();
+                document.getElementById('totalChunks').textContent = data.total_chunks;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+                document.getElementById('totalChunks').textContent = '오류';
+            }
+        }
+
+        async function loadTranscripts() {
+            try {
+                const response = await fetch(API_BASE + '/api/transcripts');
+                const data = await response.json();
+
+                document.getElementById('totalDocs').textContent = data.transcripts.length;
+
+                // Update recent transcripts
+                const recentDiv = document.getElementById('recentTranscripts');
+                const manageDiv = document.getElementById('transcriptsList');
+
+                if (data.transcripts.length === 0) {
+                    recentDiv.innerHTML = '<div class="empty-state">업로드된 녹취록이 없습니다.</div>';
+                    manageDiv.innerHTML = '<div class="empty-state">업로드된 녹취록이 없습니다.</div>';
+                    return;
+                }
+
+                const renderItem = (t, showDelete = false) => `
+                    <div class="transcript-item">
+                        <div class="transcript-info">
+                            <h4>${t.title || 'Untitled'}</h4>
+                            <span>${t.meeting_type || '유형 없음'} | ${t.chunk_count}개 청크</span>
+                        </div>
+                        ${showDelete ? `<button class="btn btn-danger" onclick="deleteTranscript('${t.document_id}')">삭제</button>` : ''}
+                    </div>
+                `;
+
+                recentDiv.innerHTML = data.transcripts.slice(0, 5).map(t => renderItem(t, false)).join('');
+                manageDiv.innerHTML = data.transcripts.map(t => renderItem(t, true)).join('');
+
+            } catch (error) {
+                console.error('Failed to load transcripts:', error);
+            }
+        }
+
+        async function uploadTranscript() {
+            const text = document.getElementById('transcriptText').value.trim();
+            const title = document.getElementById('transcriptTitle').value.trim();
+            const meetingType = document.getElementById('uploadMeetingType').value;
+
+            if (!text) {
+                showAlert('uploadAlert', '녹취록 텍스트를 입력해주세요.', 'error');
+                return;
+            }
+
+            showAlert('uploadAlert', '업로드 중...', 'info');
+
+            try {
+                const response = await fetch(API_BASE + '/api/transcripts/upload', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        title: title || null,
+                        meeting_type: meetingType || null
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showAlert('uploadAlert', data.message, 'success');
+                    document.getElementById('transcriptText').value = '';
+                    document.getElementById('transcriptTitle').value = '';
+                    loadStats();
+                    loadTranscripts();
+                } else {
+                    showAlert('uploadAlert', data.detail || '업로드 실패', 'error');
+                }
+            } catch (error) {
+                showAlert('uploadAlert', '서버 연결 오류: ' + error.message, 'error');
+            }
+        }
+
+        async function sendQuery() {
+            const query = document.getElementById('queryInput').value.trim();
+            if (!query) return;
+
+            const chatMessages = document.getElementById('chatMessages');
+
+            // Clear empty state
+            if (chatMessages.querySelector('.empty-state')) {
+                chatMessages.innerHTML = '';
+            }
+
+            // Add user message
+            chatMessages.innerHTML += `
+                <div class="message user">
+                    <div class="message-content">${escapeHtml(query)}</div>
+                </div>
+            `;
+
+            // Clear input
+            document.getElementById('queryInput').value = '';
+
+            // Add loading indicator
+            const loadingId = 'loading-' + Date.now();
+            chatMessages.innerHTML += `
+                <div class="message assistant" id="${loadingId}">
+                    <div class="message-content loading">답변 생성 중</div>
+                </div>
+            `;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const response = await fetch(API_BASE + '/api/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        top_k: 5
+                    })
+                });
+
+                const data = await response.json();
+
+                // Remove loading
+                document.getElementById(loadingId).remove();
+
+                if (response.ok) {
+                    let sourcesHtml = '';
+                    if (data.sources && data.sources.length > 0) {
+                        sourcesHtml = `
+                            <div class="sources">
+                                <div class="sources-title">참고 출처</div>
+                                ${data.sources.map(s => `
+                                    <div class="source-item">
+                                        <span class="relevance">유사도: ${(s.relevance * 100).toFixed(1)}%</span>
+                                        <br>${escapeHtml(s.content)}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                    }
+
+                    chatMessages.innerHTML += `
+                        <div class="message assistant">
+                            <div class="message-content">${escapeHtml(data.answer).replace(/\n/g, '<br>')}</div>
+                            ${sourcesHtml}
+                        </div>
+                    `;
+                } else {
+                    chatMessages.innerHTML += `
+                        <div class="message assistant">
+                            <div class="message-content" style="color: #dc3545;">
+                                오류: ${data.detail || '응답을 가져올 수 없습니다.'}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            } catch (error) {
+                document.getElementById(loadingId).remove();
+                chatMessages.innerHTML += `
+                    <div class="message assistant">
+                        <div class="message-content" style="color: #dc3545;">
+                            서버 연결 오류: ${error.message}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        async function deleteTranscript(documentId) {
+            if (!confirm('이 녹취록을 삭제하시겠습니까?')) return;
+
+            try {
+                const response = await fetch(API_BASE + `/api/transcripts/${documentId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showAlert('manageAlert', '삭제되었습니다.', 'success');
+                    loadStats();
+                    loadTranscripts();
+                } else {
+                    const data = await response.json();
+                    showAlert('manageAlert', data.detail || '삭제 실패', 'error');
+                }
+            } catch (error) {
+                showAlert('manageAlert', '서버 연결 오류', 'error');
+            }
+        }
+
+        // Prompt Generation (kept from original)
         function generatePrompt() {
             const topic = document.getElementById('meetingTopic').value.trim();
             const type = document.getElementById('meetingType').value;
@@ -422,9 +1041,8 @@
                 return;
             }
 
-            // Show loading
             const outputDiv = document.getElementById('promptOutput');
-            outputDiv.innerHTML = '<div class="loading">프롬프트를 생성 중입니다...</div>';
+            outputDiv.innerHTML = '<div class="loading">프롬프트를 생성 중입니다</div>';
 
             setTimeout(() => {
                 const prompt = createCustomPrompt(topic, type, participants, duration, purpose, background);
@@ -436,20 +1054,19 @@
         function createCustomPrompt(topic, type, participants, duration, purpose, background) {
             const template = promptTemplates[type];
             const selectedSections = getSelectedSections();
-            
+
             let prompt = `다음은 "${topic}" 관련 ${template.title} 녹취록입니다.\n`;
-            
+
             if (participants) {
                 prompt += `참석자는 ${participants} 등입니다.\n`;
             }
-            
+
             if (background) {
                 prompt += `배경정보: ${background}\n`;
             }
-            
+
             prompt += `\n회의 목적에 맞게 다음 형식으로 핵심내용을 추출해주세요:\n\n`;
 
-            // Add selected sections
             selectedSections.forEach(section => {
                 if (template.sections[section]) {
                     template.sections[section].forEach(item => {
@@ -458,9 +1075,7 @@
                 }
             });
 
-            // Add specific instructions based on meeting type
             prompt += getTypeSpecificInstructions(type, duration, purpose);
-            
             prompt += `\n[녹취록 내용을 여기에 입력하세요]`;
 
             return prompt;
@@ -468,21 +1083,21 @@
 
         function getSelectedSections() {
             const sections = [];
-            sections.push('basic'); // Always include basic sections
-            
+            sections.push('basic');
+
             if (document.getElementById('decisions').checked) sections.push('decisions');
             if (document.getElementById('actions').checked) sections.push('actions');
             if (document.getElementById('issues').checked) sections.push('issues');
             if (document.getElementById('opinions').checked) sections.push('opinions');
             if (document.getElementById('data').checked) sections.push('data');
             if (document.getElementById('schedule').checked) sections.push('schedule');
-            
+
             return sections;
         }
 
         function getTypeSpecificInstructions(type, duration, purpose) {
             let instructions = '\n**추가 지시사항:**\n';
-            
+
             if (duration === '30min' || duration === '1hour') {
                 instructions += '- 짧은 회의이므로 핵심 결정사항 위주로 간결하게 정리해주세요.\n';
             } else if (duration === 'halfday' || duration === 'fullday') {
@@ -516,23 +1131,116 @@
             navigator.clipboard.writeText(promptText).then(() => {
                 const copyBtn = document.getElementById('copyBtn');
                 const originalText = copyBtn.textContent;
-                copyBtn.textContent = '✅ 복사완료!';
+                copyBtn.textContent = '복사완료!';
                 copyBtn.classList.add('copied');
-                
+
                 setTimeout(() => {
                     copyBtn.textContent = originalText;
                     copyBtn.classList.remove('copied');
                 }, 2000);
             }).catch(err => {
-                alert('복사에 실패했습니다. 브라우저가 클립보드 접근을 지원하지 않을 수 있습니다.');
+                alert('복사에 실패했습니다.');
             });
         }
 
-        // Initialize default values
+        // Utility Functions
+        function showAlert(elementId, message, type) {
+            const alertDiv = document.getElementById(elementId);
+            if (alertDiv) {
+                alertDiv.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+                if (type === 'success') {
+                    setTimeout(() => {
+                        alertDiv.innerHTML = '';
+                    }, 3000);
+                }
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function handleQueryKeypress(event) {
+            if (event.key === 'Enter') {
+                sendQuery();
+            }
+        }
+
+        // File Upload Handling
         document.addEventListener('DOMContentLoaded', function() {
+            const dropZone = document.getElementById('fileDropZone');
+            const fileInput = document.getElementById('fileInput');
+
+            dropZone.addEventListener('click', () => fileInput.click());
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileUpload(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileUpload(e.target.files[0]);
+                }
+            });
+
+            // Load initial data
+            loadStats();
+            loadTranscripts();
+
+            // Initialize default values
             document.getElementById('purpose').value = 'decision';
             document.getElementById('duration').value = '2hours';
         });
+
+        async function handleFileUpload(file) {
+            if (!file.name.endsWith('.txt') && !file.name.endsWith('.md')) {
+                showAlert('uploadAlert', '.txt 또는 .md 파일만 지원됩니다.', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('title', document.getElementById('transcriptTitle').value || file.name);
+            formData.append('meeting_type', document.getElementById('uploadMeetingType').value);
+
+            showAlert('uploadAlert', '파일 업로드 중...', 'info');
+
+            try {
+                const response = await fetch(API_BASE + '/api/transcripts/upload-file', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showAlert('uploadAlert', data.message, 'success');
+                    loadStats();
+                    loadTranscripts();
+                } else {
+                    showAlert('uploadAlert', data.detail || '업로드 실패', 'error');
+                }
+            } catch (error) {
+                showAlert('uploadAlert', '서버 연결 오류: ' + error.message, 'error');
+            }
+        }
     </script>
 </body>
 </html>
